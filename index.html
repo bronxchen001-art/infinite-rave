@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0d0e">
+<title>INFINITE RAVE · 生成式电子音乐引擎</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%230d0e0f' width='40' height='40' rx='8'/%3E%3Cpath fill='%23c2fa54' d='M4 30L14 10H20L10 30M13 30L23 10H29L19 30M22 30L32 10H38L28 30'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="i-speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5q3 3.5 0 7M19 5.5q5.5 6.5 0 13"/></symbol>
+<symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.77 2.77 0 0 1 5.5.4c0 2-2.8 2.1-2.8 4.1M12 16.6h.01"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+<symbol id="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/></symbol>
+<symbol id="i-scene" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 4.7Q6.5 3 8 3.8l12 7.3q1.5.9 0 1.8L8 20.2q-1.5.8-1.5-.9z" stroke="none"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4h5v16H5zm9 0h5v16h-5z"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 1 1 1 7M4 4v6h6"/></symbol>
+<symbol id="i-restart" viewBox="0 0 24 24"><path d="M5 5v14"/><path d="M18 5 8 12l10 7Z" fill="currentColor"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-1.3 4-3M14 9c1.3-2 2.4-3 4-3h3m-3-3 3 3-3 3"/></symbol>
+<symbol id="i-knob" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h10m4 0h2"/><circle cx="11" cy="7" r="2.4"/><circle cx="16" cy="17" r="2.4"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 17v3h16v-3"/></symbol>
+</defs>
+</svg>
+<header>
+  <div class="brand"><svg width="50" height="32" viewBox="0 0 54 32" aria-hidden="true"><path d="M1 29 15 3h9L10 29zm14 0L29 3h9L24 29zm14 0L43 3h9L38 29z" fill="var(--accent)"/></svg><h1>INFINITE RAVE</h1></div>
+  <div class="tools">
+    <div class="volume"><button id="mute" title="静音 (M)"><svg><use href="#i-speaker"/></svg></button><input id="volume" type="range" min="0" max="100" value="68" aria-label="监听音量" title="监听音量（不影响录音）"></div>
+    <div class="divider"></div>
+    <button id="record" class="btn" title="录制当前演奏 (R)"><i></i><span>录音</span></button>
+    <button id="saved" hidden title="最近的录音"><svg><use href="#i-down"/></svg></button>
+    <button id="output" title="导出、回溯、视频与双屏"><svg><use href="#i-down"/></svg><span>导出</span></button>
+    <button id="help" title="操作指南与快捷键"><svg><use href="#i-help"/></svg></button>
+  </div>
+</header>
+<main>
+  <section class="deck" id="deck" aria-label="播放器">
+    <div class="visual">
+      <canvas id="land" aria-hidden="true"></canvas>
+      <div class="shade"></div>
+      <div class="status"><i></i><span id="status">待机</span><time id="clock">00:00:00</time></div>
+      <div class="view-tools">
+        <select id="world" aria-label="视觉场景" title="视觉场景"></select>
+        <button id="scene" title="切换配色 (C)"><svg><use href="#i-scene"/></svg></button>
+        <button id="full" title="沉浸模式 (F)"><svg><use href="#i-full"/></svg></button>
+      </div>
+      <div class="track">
+        <button id="seed" title="复制当前风格、参数和种子链接">SEED <b id="seedval"></b></button>
+        <div class="u-heading"><h2 id="genre">TECHNO</h2><span id="u-live" hidden></span></div>
+      </div>
+      <span id="cueState" hidden></span>
+      <canvas id="spectrum" aria-label="实时频谱"></canvas>
+    </div>
+    <div class="transport">
+      <div class="player">
+        <button id="play" title="播放 (空格)"><svg><use href="#i-play"/></svg></button>
+        <button id="restart" title="回到开头"><svg><use href="#i-restart"/></svg></button>
+      </div>
+      <div class="tempo">
+        <button id="minus" title="降低 BPM">−</button><div><input type="number" id="bpm" value="132" min="60" max="210" aria-label="每分钟节拍数"><span>BPM</span></div><button id="plus" title="提高 BPM">+</button>
+      </div>
+      <div class="timeline">
+        <div><strong id="section">INTRO</strong><span id="count">BAR 01 / 04</span></div>
+        <div id="progress"></div>
+      </div>
+      <button id="shuffle" class="btn" title="用新种子生成变奏 (N)"><svg><use href="#i-shuffle"/></svg><span>随机变奏</span></button>
+    </div>
+  </section>
+  <nav id="styles" aria-label="音乐风格"></nav>
+  <nav id="tabs" aria-label="工作区">
+    <button data-tab="universe">Techno 宇宙</button><button data-tab="live">现场</button><button data-tab="mixer">调音台</button><button data-tab="dj">双盘 DJ</button><button data-tab="evolve">演化</button><button data-tab="genetics">音乐 DNA</button><button data-tab="ideas">智能指令</button><button data-tab="library">工程</button><button data-tab="devices">MIDI</button>
+    <div class="history"><button id="undo" title="撤销 (⌘ Z)"><svg><use href="#i-reset"/></svg></button><button id="redo" title="重做 (⌘ ⇧ Z)"><svg><use href="#i-reset"/></svg></button></div>
+  </nav>
+  <section class="page" id="universe" aria-label="Techno 宇宙" hidden>
+    <div class="u-toolbar">
+      <div id="u-modes" role="group" aria-label="Techno 播放方式"></div>
+      <div class="u-options">
+        <select id="u-bars" aria-label="每个分支的小节数"></select>
+        <select id="u-time" aria-label="旅程时长" hidden></select>
+        <button id="u-follow" role="switch" aria-checked="true"><i></i>跟随速度</button>
+        <button id="u-classic" title="切换经典 Techno 与子风格引擎">经典版</button>
+      </div>
+    </div>
+    <div id="u-itinerary" aria-label="旅程时间轴" hidden></div>
+    <div id="u-chooser" aria-label="选择 Techno 分支"></div>
+    <div id="u-blender" hidden>
+      <div class="u-band"></div>
+      <div id="u-faders"></div>
+    </div>
+    <div class="u-footer">
+      <div id="u-info"><b id="u-selected"></b><span id="u-about"></span></div>
+      <div class="u-path">
+        <span id="u-label"></span>
+        <div id="u-gauge" hidden><i></i></div>
+        <button id="u-next">下一站 <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </section>
+  <section class="page" id="live">
+    <div class="cues">
+      <button data-cue="Build"><i>↗</i> BUILD</button>
+      <button data-cue="Drop"><i>↓</i> DROP</button>
+      <button data-cue="Break"><i>Ⅱ</i> BREAK</button>
+      <button id="mutate"><i>⌁</i> MUTATE</button>
+      <button id="freeze"><i>❄</i> FREEZE</button>
+      <button data-cue="Chaos"><i>✳</i> CHAOS</button>
+    </div>
+  <div class="panels">
+    <section class="panel">
+      <div class="panel-head">
+        <h3><svg><use href="#i-knob"/></svg>声音控制</h3>
+        <button id="reset" title="恢复默认参数"><svg><use href="#i-reset"/></svg>重置</button>
+      </div>
+      <div id="knobs"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h3><svg><use href="#i-grid"/></svg>步进音序器</h3>
+        <button id="clear" hidden title="清除手动编辑和静音"><svg><use href="#i-reset"/></svg>还原</button>
+        <button id="auto" role="switch" aria-checked="true" title="关闭后循环当前小节">自动演化<i></i></button>
+      </div>
+      <div id="steps"></div>
+    </section>
+  </div>
+  </section>
+  <section class="page panels" id="mixer" hidden>
+    <div class="panel">
+      <div class="panel-head"><h3>合成器</h3><select id="timbre" aria-label="预设音色"><option value="auto">跟随风格</option><option value="acid">303 Acid</option><option value="reese">Reese</option><option value="fm">FM</option><option value="supersaw">Supersaw</option><option value="glass">Glass</option><option value="dust">Dust</option></select><button id="flat">复位</button></div>
+      <div class="sliders" id="effects"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>声部电平</h3><button id="unity">全部复位</button></div>
+      <div class="strips" id="strips"></div>
+      <div class="meter"><span>RMS</span><meter min="-54" max="0" value="-54" id="rms"></meter><output id="db">−∞ dBFS</output><span>PEAK</span><output id="peak">−∞ dBFS</output></div>
+    </div>
+  </section>
+  <section class="page" id="dj" hidden>
+    <div class="panel">
+      <div class="panel-head"><h3>同步混音</h3><span class="note" id="mixState"></span></div>
+      <div class="decks">
+        <div class="platter"><div class="disc">A</div><div><strong id="deckA"></strong><small id="keyA"></small></div></div>
+        <div class="fader"><label for="cross">A　　CROSSFADER　　B</label><input id="cross" type="range" min="0" max="100" value="0"><div class="line"><select id="mixbars" aria-label="过渡长度"><option value="1">1 小节</option><option value="2" selected>2 小节</option><option value="4">4 小节</option><option value="8">8 小节</option></select><button id="blend" class="btn hot">自动过渡</button></div></div>
+        <div class="platter"><div class="disc">B</div><div><select id="deckB" aria-label="B 盘风格"></select><small id="keyB"></small></div></div>
+      </div>
+      <div class="line wrap"><label class="sweep">低通 <input type="range" min="-100" max="100" value="0" id="sweep" aria-label="滤波扫频"> 高通</label><button class="btn" id="neutral">直通</button><button class="btn" data-cue="Repeat">Beat Repeat</button><button class="btn" id="promote">切到 B 盘</button><button class="btn" id="cancel">返回 A 盘</button></div>
+    </div>
+  </section>
+  <section class="page panels" id="evolve" hidden>
+    <div class="panel">
+      <div class="panel-head"><h3>编曲模式</h3><select aria-label="旅程时长" id="journey"><option value="30">30 分钟</option><option value="60">60 分钟</option><option value="120">120 分钟</option></select></div>
+      <div id="modes"></div><p id="modeInfo" class="note"></p>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>参数自动化</h3><select id="automate" aria-label="自动化参数"></select><button id="curveOff">移除曲线</button></div>
+      <div id="curve" aria-label="拖动绘制四小节循环曲线"></div>
+      <div class="line wrap"><span class="note" id="curveInfo">拖动画出四小节的变化，每格一拍。</span><button class="btn" id="rise">上升</button><button class="btn" id="wave">波浪</button></div>
+    </div>
+  </section>
+  <section id="genetics" class="page panels" hidden>
+    <div class="panel">
+      <div class="panel-head"><h3>音乐 DNA</h3><button id="vary" class="btn">主题变异</button></div>
+      <div class="sliders" id="dna"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>融合与选择</h3><button id="forget">清除偏好</button></div>
+      <div class="line parents"><button class="btn" id="parentA">捕获 A</button><span id="parentTextA">未选择</span><button class="btn" id="parentB">捕获 B</button><span id="parentTextB">未选择</span></div>
+      <div class="line"><label class="sweep">A <input type="range" id="ratio" aria-label="基因融合比例" min="0" max="100" value="50"> B</label><button id="breed" class="btn hot">融合演奏</button></div>
+      <div class="line wrap"><button class="btn" id="like">♡ 喜欢</button><button class="btn" id="dislike">跳过</button><button class="btn" id="recommend">按偏好生成</button><span id="feedback" class="note"></span></div>
+      <p class="note">捕获两组参数可混合生成后代。用「喜欢」和「跳过」训练本机偏好模型。</p>
+    </div>
+  </section>
+  <section id="ideas" class="page panel" hidden>
+    <div class="panel-head"><h3>用文字控制演奏</h3><select id="assistant" aria-label="指令解析方式"><option value="local">离线指令</option><option value="model">设备端 AI</option></select></div>
+    <div class="line command"><input id="prompt" type="text" maxlength="380" aria-label="自然语言指令" placeholder="135 BPM 柏林工业 Techno，厚重底鼓，带一点迷幻的 Acid Bass"><button class="btn hot" id="send">执行指令</button></div>
+    <div id="examples" class="line wrap"></div>
+    <p class="note" id="parsed" role="status">试试风格、速度、音色、情绪和时间。离线指令支持常用中英文表达。</p>
+  </section>
+  <section id="library" class="page panels" hidden>
+    <div class="panel">
+      <div class="panel-head"><h3>保存当前版本</h3></div>
+      <input id="projectName" maxlength="52" type="text" placeholder="输入工程名称" aria-label="工程名称">
+      <div class="line wrap"><button id="save" class="btn hot">保存工程</button><button id="fav" class="btn">☆ 收藏小节</button></div>
+      <div class="line wrap"><button id="saveFile" class="btn">导出 JSON</button><button id="readFile" class="btn">导入工程</button><input id="file" type="file" accept=".json" hidden></div>
+      <p class="note">工程包含主盘参数、编曲位置、曲线和步进编辑。收藏会锁定对应小节。跨设备使用请导出文件。</p>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>本机版本</h3><button id="favorites" aria-pressed="false">仅收藏</button></div>
+      <div id="versions"></div>
+    </div>
+  </section>
+  <section class="page panel" id="devices" hidden>
+    <div class="panel-head"><h3>MIDI 设备与同步</h3><button id="connect" class="btn hot">连接 MIDI</button></div>
+    <div class="line wrap">
+      <label>输入 <select id="inPort"><option value="">关闭</option></select></label>
+      <label>输出 <select id="outPort"><option value="">关闭</option></select></label>
+      <label>节拍时钟 <select id="sync"><option value="none">关闭</option><option value="in">接收外部时钟</option><option value="out">发送到 DAW</option></select></label>
+      <label><input type="checkbox" id="notes"> 发送音符</label>
+    </div>
+    <div class="line wrap"><label>控制器映射 <select id="mapping"></select></label><button id="learn" class="btn">学习 CC</button><button class="btn" id="unmap">解除映射</button><span id="mapped" class="note"></span></div>
+    <p class="note" id="deviceInfo">连接后，按键可演奏主音，选择输出可驱动外部合成器。节拍同步使用 MIDI Clock。</p>
+  </section>
+</main>
+<dialog id="publish">
+  <button class="close" title="关闭"><svg><use href="#i-close"/></svg></button>
+  <h3>导出演奏</h3>
+  <p>回溯录音 · <span id="available">0</span> 秒可用</p>
+  <div class="line wrap"><button class="btn" data-last="15">最近 15 秒</button><button class="btn" data-last="30">最近 30 秒</button><button class="btn" data-last="60">最近 60 秒</button></div>
+  <hr>
+  <h3>主盘循环</h3>
+  <p class="note">从当前小节起按编曲渲染，包含步进编辑。双盘混音和现场效果请用录音或视频捕捉。</p>
+  <div class="line wrap">
+    <select id="format" aria-label="导出格式"><option value="mix">混音 WAV</option><option value="drums">鼓组 WAV</option><option value="stems">8 分轨 ZIP</option><option value="midi">多轨 MIDI</option></select>
+    <select id="bars" aria-label="小节数"><option>4</option><option>8</option><option>16</option><option>32</option></select>小节
+    <select id="bits" aria-label="位深"><option value="24">24 bit</option><option value="16">16 bit</option></select>
+  </div>
+  <div class="line"><button id="render" class="btn hot">生成文件</button><button id="abort" class="btn" hidden>取消</button><a id="rendered" class="btn" hidden download>下载</a><output id="renderInfo" class="note"></output></div>
+  <hr>
+  <div class="line wrap"><button id="video" class="btn">录制音画</button><button id="screen" class="btn">打开独立视觉窗口</button><a id="movie" class="btn" download hidden>下载视频</a></div>
+  <p id="videoInfo" class="note">视频只录画面与总线音频。独立窗口可移到第二块屏幕，双击全屏。</p>
+</dialog>
+
+<dialog id="guide">
+  <button class="close" title="关闭"><svg><use href="#i-close"/></svg></button>
+  <h3>演奏指南</h3>
+  <p>选择风格，按空格开始。引擎在本机实时合成，从前奏进入律动、蓄力、爆发和间奏，每轮都会产生新变化。</p>
+  <p><b>Techno 宇宙</b>　点击分支选择起点。锁定只保留一种分支，漂移会走向近似风格，探索逐一遍历全部 14 种，旅程按指定时长推进。融合时点选多个卡片，再调节相对权重。修改 BPM 可固定速度。点「经典版」返回原版 Techno。</p>
+  <p><b>旋钮</b>　上下拖动或用方向键调整，双击复位。能量控制力度，暗度影响音色，密度控制音符疏密。点击速度数字可直接输入 BPM。</p>
+  <p><b>音序器</b>　点击轨道名静音，点击方格强制开关该步，右击或长按方格恢复自动。关闭「自动演化」可循环当前小节。切换风格和变奏保留手动编辑，点击「还原」清除。</p>
+  <p><b>现场</b>　Build、Drop 和 Break 从下一小节开始。播放中选择风格会对齐调性和节拍后自动混音。Freeze 锁定小节，Mutate 变异音色，Chaos 切片一小节。</p>
+  <p><b>导出</b>　可以保存最近 60 秒、生成分轨、录制音画或打开独立视觉窗口。切换曲风时请留出过渡时间。</p>
+  <p><b>录音</b>　再次点击录音结束并保存 WAV。监听音量和静音不影响录音。单次最长 10 分钟，请在下一次录音或刷新页面前下载。点击画面左下角的种子可复制起始参数链接。</p>
+  <div class="keys"><span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>N</kbd> 随机变奏</span><span><kbd>M</kbd> 静音</span><span><kbd>R</kbd> 录音</span><span><kbd>C</kbd> 配色</span><span><kbd>F</kbd> 沉浸模式</span></div>
+</dialog>
+<dialog id="export">
+  <button class="close" title="关闭"><svg><use href="#i-close"/></svg></button>
+  <h3>录音已完成</h3>
+  <p id="info"></p><audio controls></audio>
+  <a id="download" class="btn" download><svg><use href="#i-down"/></svg>下载 WAV</a>
+</dialog>
+<div role="status" id="toast" hidden></div>
+<script src="arrangement.js"></script>
+<script src="synth.js"></script>
+<script src="recorder.js"></script>
+<script src="visual.js"></script>
+<script src="techno-sound.js"></script>
+<script src="techno-path.js"></script>
+<script src="techno.js"></script>
+<script src="universe.js"></script>
+<script src="engine.js"></script>
+<script src="exports.js"></script>
+<script src="intelligence.js"></script>
+<script src="midi.js"></script>
+<script src="studio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
